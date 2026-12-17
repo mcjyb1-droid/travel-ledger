@@ -51,7 +51,7 @@ nav [aria-selected=true]{color:var(--ink);border-color:var(--hot);font-weight:80
 </svg>
 <div class="w"><div class="row"><div><h1 id="tt">여행 가계부</h1><p class="d"><span id="dr"></span><span id="ppl">6</span>명</p></div></div>
 <div class="sum"><div><span>엔화 지출</span><b id="tj">¥0</b><span id="pj"></span></div><div><span>원화 지출</span><b id="tk">₩0</b><span id="pk"></span></div></div></div></header>
-<div class="sea"><div class="w"><span>공동 엔화 현금 잔액 <b id="cash">¥0</b></span><span id="sync" role="status">불러오는 중</span></div></div>
+<div class="sea"><div class="w"><span id="cashw">공동 엔화 현금 잔액 <b id="cash">¥0</b></span><span id="sync" role="status">불러오는 중</span></div></div>
 <nav><div class="w" role="tablist"><button role="tab" data-tab="plan">일정</button><button role="tab" data-tab="list">지출</button><button role="tab" data-tab="settle">정산</button></div></nav>
 <style>
 main.w{padding-top:18px;padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
@@ -180,11 +180,11 @@ function calc(cur){const m=M(),n=m.units.length,L=exps().filter(x=>x.cur===cur),
  const done=new Set(exps().map(x=>x.sid)),P=plans().filter(i=>i.plan?.amount),plan=P.filter(i=>i.plan.cur===cur).reduce((s,i)=>s+N(i.plan.amount),0),left=P.filter(i=>i.plan.cur===cur&&!done.has(i.id)).reduce((s,i)=>s+N(i.plan.amount),0);
  return{total,pool,own,owe,tr,cat,plan,left,n:L.length,per:total/(m.people||1)}}
 function render(){const J=calc('JPY'),K=calc('KRW'),m=M(),pend=Object.keys(out).length;
- $('ppl').textContent=m.people;$('tj').textContent=fm(J.total,'JPY');$('tk').textContent=fm(K.total,'KRW');$('pj').textContent='예상 '+fm(J.plan,'JPY');$('pk').textContent='예상 '+fm(K.plan,'KRW');$('cash').textContent=fm(cashLeft(),'JPY');
+ $('ppl').textContent=m.people;$('tj').textContent=fm(J.total,'JPY');$('tk').textContent=fm(K.total,'KRW');$('pj').textContent='예상 '+fm(J.plan,'JPY');$('pk').textContent='예상 '+fm(K.plan,'KRW');$('cash').textContent=fm(cashLeft(),'JPY');$('cashw').hidden=!fxs().length;
  $('sync').textContent=dead?'저장 기능을 쓸 수 없는 화면입니다':pend?'저장 대기 '+pend+'건':loaded.size<4?(late?'연결을 기다리는 중':'불러오는 중'):'이 기기에 저장됨';
  for(const b of document.querySelectorAll('[data-tab]')){const on=b.dataset.tab===tab;b.setAttribute('aria-selected',on);$('v-'+b.dataset.tab).hidden=!on}
  rPlan();rList();rSettle(J,K,m)}
-function rPlan(){$('days').innerHTML=DAYS.map((d,i)=>`<button data-day="${i}" aria-pressed="${i===day}">${d}</button>`).join('');
+function rPlan(){const P0=plans().some(i=>!i.day);if(!P0&&!day&&trip)day=1;$('days').innerHTML=DAYS.map((d,i)=>!i&&!P0&&trip?'':`<button data-day="${i}" aria-pressed="${i===day}">${d}</button>`).join('');
  const X=exps(),open=new Set([...document.querySelectorAll('#plan details[open]')].map(e=>e.dataset.k)),L=plans().filter(i=>i.day===day);
  $('addplan').textContent=day?DL(DATES[day])+' 일정 추가':'준비 항목 추가';
  $('plan').innerHTML=L.map(i=>{const my=X.filter(x=>x.sid===i.id),sum=c=>my.filter(x=>x.cur===c).reduce((s,x)=>s+N(x.amount),0),act=['JPY','KRW'].filter(sum).map(c=>fm(sum(c),c)).join(' + ');
@@ -197,9 +197,9 @@ ${CATS.filter(a=>t.cat[a]).map(a=>`<div class="bar"><div class="row"><span>${a}<
 <h3 style="margin-top:20px">누가 냈나</h3><div class="kv"><span>공동경비</span><b>${fm(t.pool,c)}</b></div>${u.map((a,i)=>`<div class="kv"><span>${esc(a)} <span class="m">부담 ${fm(t.owe[i],c)}</span></span><b>${fm(t.own[i],c)}</b></div>`).join('')}
 <div class="tr">${t.tr.length?t.tr.map(([a,b,v])=>`<p>${esc(u[a])} → ${esc(u[b])} <b>${fm(v,c)}</b></p>`).join(''):'서로 주고받을 금액이 없습니다.'}</div></div>`};
  const F=fxs();$('settle').innerHTML=`<div class="cur">${blk('JPY','엔화',J,'')}${blk('KRW','원화',K,'k')}</div>
-<section class="s"><div class="row"><h2>환전과 현금</h2><button data-fx="">환전 추가</button></div>${F.map(x=>`<button class="x" data-fx="${esc(x.id)}"><b>${esc(x.memo||'환전')}</b><span class="a">${fm(x.amount,'JPY')}</span><span class="m">${DL(x.date)}${x.krw?' · '+fm(x.krw,'KRW'):''}</span></button>`).join('')}<div class="kv"><span>공동경비 현금 지출</span><b>${fm(F.reduce((s,x)=>s+N(x.amount),0)-cashLeft(),'JPY')}</b></div><div class="kv"><span>남은 엔화 현금</span><b>${fm(cashLeft(),'JPY')}</b></div><p class="m" style="margin-top:8px">환전은 돈을 바꾼 것이므로 지출 합계에 넣지 않습니다.</p></section>
+${F.length?`<section class="s"><div class="row"><h2>환전과 현금</h2><button data-fx="">환전 추가</button></div>${F.map(x=>`<button class="x" data-fx="${esc(x.id)}"><b>${esc(x.memo||'환전')}</b><span class="a">${fm(x.amount,'JPY')}</span><span class="m">${DL(x.date)}${x.krw?' · '+fm(x.krw,'KRW'):''}</span></button>`).join('')}<div class="kv"><span>공동경비 현금 지출</span><b>${fm(F.reduce((s,x)=>s+N(x.amount),0)-cashLeft(),'JPY')}</b></div><div class="kv"><span>남은 엔화 현금</span><b>${fm(cashLeft(),'JPY')}</b></div><p class="m" style="margin-top:8px">환전은 돈을 바꾼 것이므로 지출 합계에 넣지 않습니다.</p></section>`:''}
 <section class="s"><div class="row"><h2>참고: 합산 금액</h2><button data-set>환율·이름 설정</button></div><div class="kv"><span>전체를 원화로 (1엔=${esc(m.rate)}원)</span><b>${fm(J.total*m.rate+K.total,'KRW')}</b></div><div class="kv"><span>1인당</span><b>${fm((J.total*m.rate+K.total)/(m.people||1),'KRW')}</b></div></section>
-<section class="s act"><button data-copy>정산 내용 복사</button>${dl?'<button data-xls>엑셀로 저장</button>':''}</section>
+<section class="s act"><button data-copy>정산 내용 복사</button>${F.length?'':'<button data-fx="">환전 기록</button>'}${dl?'<button data-xls>엑셀로 저장</button>':''}</section>
 <section class="s"><h2>자료 관리</h2><p class="m">기록은 이 기기에만 저장됩니다. 하루에 한 번 백업해 두세요. 다른 사람의 백업을 불러오면 두 기록이 합쳐집니다.</p><div class="act"><button data-bak>백업 저장</button><label class="lb">백업 불러오기·합치기<input type="file" id="rst" accept=".json,application/json"></label><button data-key>Gemini 키</button><button data-code>비밀 코드</button></div></section><p class="m" style="margin-top:34px;text-align:center">Code & Design by 전영배(mcjyb@cne.go.kr)</p>`}
 $('settle').onchange=async e=>{if(e.target.id!=='rst')return;const f=e.target.files[0];e.target.value='';if(f)try{const n=await LOCAL.restore(f);toast(n?n+'건을 합쳤습니다.':'새로 합칠 기록이 없습니다.')}catch{toast('이 앱의 백업 파일이 아닙니다.')}};
 let tt;function toast(s,undo){const t=$('toast');t.hidden=false;t.firstChild.textContent=s;const b=t.lastChild;b.hidden=!undo;b.onclick=()=>{undo();t.hidden=true};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?7000:4500)}
@@ -258,7 +258,7 @@ function text(){const m=M(),o=[(trip?.title||'여행')+' 정산 ('+m.people+'명
 const lib=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.append(s)});
 async function xls(){toast('엑셀 파일을 만들고 있습니다.');try{if(!self.XLSX)await lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const m=M(),w=XLSX.utils.book_new(),pl=Object.fromEntries(plans().map(i=>[i.id,i])),add=(n,a,c)=>{const s=XLSX.utils.aoa_to_sheet(a);s['!cols']=c.map(wch=>({wch}));XLSX.utils.book_append_sheet(w,s,n)};
  add('지출내역',[['날짜','시각','내용','구분','엔화(¥)','원화(₩)','결제 방법','낸 사람','부담','연결 일정','메모'],...exps().reverse().map(x=>[x.date,x.time,x.title,x.cat,x.cur==='JPY'?N(x.amount):'',x.cur==='KRW'?N(x.amount):'',x.method,uName(x.payer),x.share?.length?x.share.map(i=>m.units[i]).join(', '):'전원',pl[x.sid]?.title||'',x.memo])],[12,8,34,8,12,12,9,10,18,34,40]);
- const J=calc('JPY'),K=calc('KRW');add('정산',[['항목','엔화(¥)','원화(₩)'],['합계',J.total,K.total],['1인당',N(J.per),N(K.per)],['일정표 예상',J.plan,K.plan],[],['구분별'],...CATS.map(c=>[c,J.cat[c]||0,K.cat[c]||0]),[],['낸 금액'],['공동경비',J.pool,K.pool],...m.units.map((u,i)=>[u,N(J.own[i]),N(K.own[i])]),[],['주고받을 금액'],...J.tr.map(([a,b,v])=>[m.units[a]+' → '+m.units[b],v,'']),...K.tr.map(([a,b,v])=>[m.units[a]+' → '+m.units[b],'',v]),[],['환전한 엔화',fxs().reduce((s,x)=>s+N(x.amount),0)],['남은 공동 엔화 현금',cashLeft()]],[30,14,14]);
+ const J=calc('JPY'),K=calc('KRW');add('정산',[['항목','엔화(¥)','원화(₩)'],['합계',J.total,K.total],['1인당',N(J.per),N(K.per)],['일정표 예상',J.plan,K.plan],[],['구분별'],...CATS.map(c=>[c,J.cat[c]||0,K.cat[c]||0]),[],['낸 금액'],['공동경비',J.pool,K.pool],...m.units.map((u,i)=>[u,N(J.own[i]),N(K.own[i])]),[],['주고받을 금액'],...J.tr.map(([a,b,v])=>[m.units[a]+' → '+m.units[b],v,'']),...K.tr.map(([a,b,v])=>[m.units[a]+' → '+m.units[b],'',v]),...(fxs().length?[[],['환전한 엔화',fxs().reduce((s,x)=>s+N(x.amount),0)],['남은 공동 엔화 현금',cashLeft()]]:[])],[30,14,14]);
  add('일정',[['날짜','시작','종료','일정','장소','예상 엔화','예상 원화','비고','전화'],...plans().map(i=>[DATES[i.day]||'준비',i.start,i.end,i.title,i.place,i.plan?.cur==='JPY'?i.plan.amount:'',i.plan?.cur==='KRW'?i.plan.amount:'',i.note,i.tel])],[12,8,8,44,14,12,12,50,14]);
  await dl.save({filename:'여행_가계부.xlsx',data:new Blob([XLSX.write(w,{type:'array',bookType:'xlsx'})])})}catch(e){if(e?.code!=='declined')toast('엑셀 파일을 저장하지 못했습니다.')}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;

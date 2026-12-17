@@ -3,12 +3,14 @@
 const COL=['base','plans','expenses','meta'],KEY='tl-data',GK='tl-gemini-key';
 let D={};try{D=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 for(const c of COL)D[c]??={};
+// 일정에서 뺀 기본 항목: 이미 저장된 기기와 예전 백업에서도 지운다
+const drop=()=>{const d=D.base.d0,x=['r57','r59'];if(d?.v?.items?.some(i=>x.includes(i.id)))D.base.d0={v:{...d.v,items:d.v.items.filter(i=>!x.includes(i.id))},t:2};for(const i of x)delete D.plans[i];if(D.expenses.x3?.v)D.expenses.x3={v:null,t:Date.now()}};drop();
 const subs={},save=()=>localStorage.setItem(KEY,JSON.stringify(D));
 const snap=c=>{const docs=Object.entries(D[c]).filter(([,r])=>r.v).map(([id,r])=>({id,exists:true,data:()=>r.v}));return{docs,size:docs.length,metadata:{fromCache:false}}};
 const fire=()=>{for(const c of COL)subs[c]?.(snap(c))};
 const write=(p,v)=>{const[c,id]=p.split('/'),old=D[c][id];D[c][id]={v,t:Date.now()};try{save()}catch{if(old)D[c][id]=old;else delete D[c][id];throw{code:'quota_exceeded'}}};
 // 같은 기록은 나중에 고친 쪽을 남긴다
-const merge=x=>{let n=0;for(const c of COL)for(const[id,r]of Object.entries(x?.[c]||{}))if(r&&typeof r.t==='number'&&(r.v===null||typeof r.v==='object')&&!(D[c][id]?.t>=r.t)){D[c][id]={v:r.v,t:r.t};n++}save();fire();return n};
+const merge=x=>{let n=0;for(const c of COL)for(const[id,r]of Object.entries(x?.[c]||{}))if(r&&typeof r.t==='number'&&(r.v===null||typeof r.v==='object')&&!(D[c][id]?.t>=r.t)){D[c][id]={v:r.v,t:r.t};n++}drop();save();fire();return n};
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){D=JSON.parse(e.newValue);fire()}});
 const idb=new Promise((r,j)=>{const q=indexedDB.open('travel-ledger',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});idb.catch(()=>{});
 const px=async(m,f)=>{const s=(await idb).transaction('photos',m).objectStore('photos'),q=f(s);return new Promise((r,j)=>{q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})};
